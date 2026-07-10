@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<title>Álbum Mundial del 62</title>
+<style>
+  :root{
+    --verde:#0b6e3b;
+    --verde-osc:#074a27;
+    --dorado:#e8b647;
+    --crema:#f5efe1;
+    --texto:#2a2118;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--crema);
+    min-height:100%;
+    background:
+      radial-gradient(circle at 50% 18%, rgba(255,255,255,.08), transparent 55%),
+      linear-gradient(160deg,#0d3d24 0%, #0a2c1a 45%, #061c10 100%);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    overflow-x:hidden;
+  }
+  header{
+    text-align:center;
+    padding:22px 16px 6px;
+  }
+  header h1{
+    margin:0;
+    font-size:clamp(20px,4.5vw,34px);
+    letter-spacing:.5px;
+    color:var(--dorado);
+    text-shadow:0 2px 10px rgba(0,0,0,.5);
+  }
+  header p{
+    margin:6px 0 0;
+    font-size:clamp(12px,2.6vw,15px);
+    opacity:.75;
+  }
+
+  /* Escena del libro */
+  #escena{
+    flex:1;
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:10px 8px 4px;
+  }
+  #wrap{
+    width:500px;          /* lo ajusta el JS al tamaño de la pantalla */
+    max-width:96vw;
+  }
+  #book{
+    box-shadow:0 30px 60px rgba(0,0,0,.55);
+  }
+  #book .page{
+    background:var(--crema);
+    overflow:hidden;
+  }
+  #book .page img{
+    width:100%;
+    height:100%;
+    display:block;
+    object-fit:cover;
+  }
+
+  /* Controles */
+  #controles{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    padding:12px 16px 22px;
+    user-select:none;
+  }
+  .btn{
+    background:var(--verde);
+    color:var(--crema);
+    border:1px solid rgba(255,255,255,.15);
+    border-radius:999px;
+    width:52px;height:52px;
+    font-size:22px;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .12s ease, background .2s ease;
+    box-shadow:0 4px 14px rgba(0,0,0,.35);
+  }
+  .btn:hover{background:#0e854a;}
+  .btn:active{transform:scale(.9);}
+  .btn:disabled{opacity:.35;cursor:default;transform:none;}
+  #indicador{
+    min-width:110px;
+    text-align:center;
+    font-size:14px;
+    letter-spacing:.5px;
+    color:var(--crema);
+    opacity:.9;
+  }
+  #btnFull{
+    background:transparent;
+    border:1px solid rgba(255,255,255,.25);
+    width:44px;height:44px;font-size:18px;
+  }
+  #btnFull:hover{background:rgba(255,255,255,.08);}
+
+  footer{
+    font-size:11px;
+    opacity:.45;
+    padding:0 16px 14px;
+    text-align:center;
+    max-width:640px;
+  }
+  .hint{
+    font-size:12px;opacity:.6;margin-top:-2px;padding-bottom:6px;
+  }
+  #cargando{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:#0a2c1a;z-index:50;flex-direction:column;gap:16px;
+  }
+  .spinner{
+    width:46px;height:46px;border-radius:50%;
+    border:4px solid rgba(255,255,255,.15);border-top-color:var(--dorado);
+    animation:spin 1s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+
+  <div id="cargando"><div class="spinner"></div><div>Abriendo el álbum…</div></div>
+
+  <header>
+    <h1>⚽ Álbum Mundial del 62</h1>
+    <p>Pasa las hojas como en un álbum de verdad</p>
+  </header>
+
+  <div id="escena">
+    <div id="wrap"><div id="book"></div></div>
+  </div>
+  <div class="hint">👆 Arrastra la esquina de la hoja o usa los botones</div>
+
+  <div id="controles">
+    <button class="btn" id="prev" title="Anterior">‹</button>
+    <span id="indicador">— / —</span>
+    <button class="btn" id="next" title="Siguiente">›</button>
+    <button id="btnFull" title="Pantalla completa">⛶</button>
+  </div>
+
+  <footer>
+    Uso privado, para compartir entre amigos cercanos. Las imágenes del álbum
+    pueden estar protegidas por derechos de autor.
+  </footer>
+
+  <script src="lib/page-flip.browser.js"></script>
+  <script>
+    // === Configura aquí el número de páginas ===
+    const TOTAL_PAGINAS = 23;
+    const RUTA = 'pages/';
+    // Proporción de las hojas (alto / ancho) según el PDF (A4 vertical ≈ 1.41–1.45)
+    const RATIO = 1.449; // alto/ancho
+
+    const imagenes = [];
+    for (let i = 1; i <= TOTAL_PAGINAS; i++) {
+      imagenes.push(RUTA + String(i).padStart(2,'0') + '.jpg');
+    }
+
+    const anchoBase = 500;
+    const altoBase = Math.round(anchoBase * RATIO);
+
+    const pageFlip = new St.PageFlip(document.getElementById('book'), {
+      width: anchoBase,
+      height: altoBase,
+      size: 'stretch',
+      minWidth: 240,
+      maxWidth: 1400,
+      minHeight: Math.round(240 * RATIO),
+      maxHeight: Math.round(1400 * RATIO),
+      maxShadowOpacity: 0.5,
+      showCover: true,
+      usePortrait: true,
+      mobileScrollSupport: false,
+      flippingTime: 800
+    });
+
+    // Modo HTML (imagen directa = nítida en cualquier pantalla, sin el borroso del canvas)
+    // Carga progresiva: en vez de pedir las 23 imágenes a la vez (lo que en
+    // iPhone/datos móviles hace que se quede pegado en "Abriendo el álbum…"),
+    // solo se cargan de inmediato la portada y la primera hoja; el resto entra
+    // de a poco en segundo plano sin trabar el hilo principal.
+    const book = document.getElementById('book');
+    imagenes.forEach((src) => {
+      const d = document.createElement('div');
+      d.className = 'page';
+      const img = document.createElement('img');
+      img.decoding = 'async';
+      img.dataset.src = src;
+      d.appendChild(img);
+      book.appendChild(d);
+    });
+    pageFlip.loadFromHTML(document.querySelectorAll('#book .page'));
+
+    const imgs = Array.from(document.querySelectorAll('#book .page img'));
+    function cargarImagen(i) {
+      const img = imgs[i];
+      if (!img || !img.dataset.src) return;
+      img.src = img.dataset.src;
+      delete img.dataset.src;
+    }
+    const cargarOcioso = window.requestIdleCallback || ((fn) => setTimeout(fn, 120));
+
+    // Portada + primera hoja: lo mínimo para que el libro se pueda mostrar ya
+    [0, 1, 2].forEach(cargarImagen);
+
+    // El resto, poco a poco, sin bloquear
+    let siguientePendiente = 3;
+    function cargarResto() {
+      if (siguientePendiente >= imgs.length) return;
+      cargarImagen(siguientePendiente);
+      siguientePendiente++;
+      cargarOcioso(cargarResto);
+    }
+    cargarOcioso(cargarResto);
+
+    // Si el usuario avanza más rápido de lo que va cargando el fondo,
+    // priorizamos las hojas cercanas a donde está parado
+    pageFlip.on('flip', () => {
+      const actual = pageFlip.getCurrentPageIndex();
+      [actual - 1, actual, actual + 1, actual + 2].forEach((i) => {
+        if (i >= 0) cargarImagen(i);
+      });
+    });
+
+    // === Ajustar el tamaño del libro para que quepa completo en la pantalla ===
+    const wrap = document.getElementById('wrap');
+    let ajustando = false;
+    function ajustar() {
+      if (ajustando) return;
+      const header = document.querySelector('header');
+      const controles = document.getElementById('controles');
+      const hint = document.querySelector('.hint');
+      const reservado = (header?.offsetHeight || 0) + (controles?.offsetHeight || 0)
+                        + (hint?.offsetHeight || 0) + 50;
+      const availH = window.innerHeight - reservado;
+      const availW = window.innerWidth * 0.96;
+      const doble = pageFlip.getOrientation && pageFlip.getOrientation() === 'landscape';
+      // en vista doble el libro son 2 hojas de ancho
+      let w = doble ? Math.min(availW, 2 * availH / RATIO)
+                    : Math.min(availW, availH / RATIO);
+      w = Math.max(240, Math.min(w, 1400));
+      wrap.style.width = Math.floor(w) + 'px';
+      ajustando = true;
+      window.dispatchEvent(new Event('resize')); // que la librería recalcule
+      ajustando = false;
+    }
+    window.addEventListener('resize', ajustar);
+
+    const indicador = document.getElementById('indicador');
+    function actualizar() {
+      const actual = pageFlip.getCurrentPageIndex() + 1;
+      indicador.textContent = actual + ' / ' + TOTAL_PAGINAS;
+    }
+
+    pageFlip.on('init', () => {
+      document.getElementById('cargando').style.display = 'none';
+      actualizar();
+      ajustar();
+    });
+    pageFlip.on('flip', actualizar);
+
+    document.getElementById('prev').addEventListener('click', () => pageFlip.flipPrev());
+    document.getElementById('next').addEventListener('click', () => pageFlip.flipNext());
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') pageFlip.flipPrev();
+      if (e.key === 'ArrowRight') pageFlip.flipNext();
+    });
+
+    // Pantalla completa
+    document.getElementById('btnFull').addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+  </script>
+</body>
+</html>
